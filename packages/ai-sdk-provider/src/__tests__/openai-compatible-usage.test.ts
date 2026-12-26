@@ -2,7 +2,7 @@ import type { LanguageModelV3, LanguageModelV3StreamPart, LanguageModelV3Usage }
 import { describe, expect, it } from 'vitest'
 
 import { convertOpenAICompatibleChatUsage } from '../openai-compatible-usage'
-import { normalizeOpenAIUsage, wrapOpenAIUsageModel } from '../openai-usage'
+import { normalizeOpenAIUsage, wrapOpenAIUsageModel, wrapOpenAIUsageProvider } from '../openai-usage'
 
 describe('convertOpenAICompatibleChatUsage', () => {
   it('returns undefined token counts when usage is missing', () => {
@@ -243,8 +243,125 @@ describe('normalizeOpenAIUsage', () => {
       total: 100,
       noCache: undefined,
       cacheRead: undefined,
-      cacheWrite: 50
+      cacheWrite: undefined
     })
+  })
+
+  it('clears all three cache buckets on excessive cacheWrite, negative cacheWrite, or negative total', () => {
+    const excessiveWriteWithZeroRead = makeUsage(
+      { total: 100, noCache: -20, cacheRead: 0, cacheWrite: 120 },
+      {
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 120 }
+      }
+    )
+    expect(normalizeOpenAIUsage(excessiveWriteWithZeroRead).inputTokens).toEqual({
+      total: 100,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+
+    const excessiveWriteMissingRead = makeUsage(
+      { total: 100, noCache: -20, cacheRead: 0, cacheWrite: 120 },
+      {
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        prompt_tokens_details: { cache_write_tokens: 120 }
+      }
+    )
+    expect(normalizeOpenAIUsage(excessiveWriteMissingRead).inputTokens).toEqual({
+      total: 100,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+
+    const negativeWrite = makeUsage(
+      { total: 100, noCache: 105, cacheRead: 0, cacheWrite: -5 },
+      {
+        prompt_tokens: 100,
+        completion_tokens: 10,
+        prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: -5 }
+      }
+    )
+    expect(normalizeOpenAIUsage(negativeWrite).inputTokens).toEqual({
+      total: 100,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+
+    const negativeTotal = makeUsage(
+      { total: -10, noCache: -10, cacheRead: 0, cacheWrite: undefined },
+      { prompt_tokens: -10, completion_tokens: 10, prompt_tokens_details: { cached_tokens: 0 } }
+    )
+    expect(normalizeOpenAIUsage(negativeTotal).inputTokens).toEqual({
+      total: -10,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+  })
+
+  it('recognizes DeepSeek prompt_cache_hit_tokens and clears omitted values', () => {
+    const deepseekZero = makeUsage(
+      { total: 100, noCache: 100, cacheRead: 0, cacheWrite: undefined },
+      { prompt_tokens: 100, completion_tokens: 10, prompt_cache_hit_tokens: 0 }
+    )
+    expect(normalizeOpenAIUsage(deepseekZero)).toBe(deepseekZero)
+
+    const deepseekHit = makeUsage(
+      { total: 100, noCache: 60, cacheRead: 40, cacheWrite: undefined },
+      { prompt_tokens: 100, completion_tokens: 10, prompt_cache_hit_tokens: 40 }
+    )
+    expect(normalizeOpenAIUsage(deepseekHit)).toBe(deepseekHit)
+
+    const deepseekOmitted = makeUsage(
+      { total: 100, noCache: 100, cacheRead: 0, cacheWrite: undefined },
+      { prompt_tokens: 100, completion_tokens: 10 }
+    )
+    expect(normalizeOpenAIUsage(deepseekOmitted).inputTokens).toEqual({
+      total: 100,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+  })
+
+  it('clears synthesized zero cacheWrite while preserving explicit cache_creation_input_tokens: 0', () => {
+    const perplexityOmitted = makeUsage(
+      { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+      { input_tokens: 100, output_tokens: 10 }
+    )
+    expect(normalizeOpenAIUsage(perplexityOmitted).inputTokens).toEqual({
+      total: 100,
+      noCache: undefined,
+      cacheRead: undefined,
+      cacheWrite: undefined
+    })
+
+    const perplexityReadOnly = makeUsage(
+      { total: 100, noCache: 60, cacheRead: 40, cacheWrite: 0 },
+      { input_tokens: 100, output_tokens: 10, input_tokens_details: { cache_read_input_tokens: 40 } }
+    )
+    expect(normalizeOpenAIUsage(perplexityReadOnly).inputTokens).toEqual({
+      total: 100,
+      noCache: 60,
+      cacheRead: 40,
+      cacheWrite: undefined
+    })
+
+    const explicitZeroWrite = makeUsage(
+      { total: 100, noCache: 60, cacheRead: 40, cacheWrite: 0 },
+      {
+        input_tokens: 100,
+        output_tokens: 10,
+        input_tokens_details: { cache_read_input_tokens: 40, cache_creation_input_tokens: 0 }
+      }
+    )
+    expect(normalizeOpenAIUsage(explicitZeroWrite)).toBe(explicitZeroWrite)
   })
 
   it('returns usage unchanged when raw is missing or not a plain object', () => {
@@ -323,5 +440,91 @@ describe('wrapOpenAIUsageModel', () => {
         inputTokens: { total: 100, noCache: undefined, cacheRead: undefined, cacheWrite: undefined }
       }
     })
+  })
+})
+
+describe('wrapOpenAIUsageProvider', () => {
+  it('wraps callable and language model factories idempotently while passing through non-language members', async () => {
+    const rawUsage = makeUsage(
+      { total: 100, noCache: 100, cacheRead: 0, cacheWrite: undefined },
+      { prompt_tokens: 100, completion_tokens: 10 }
+    )
+    const finishChunk: LanguageModelV3StreamPart = {
+      type: 'finish',
+      finishReason: { unified: 'stop', raw: 'stop' },
+      usage: rawUsage
+    }
+    const createModel = (modelId: string): LanguageModelV3 => ({
+      specificationVersion: 'v3',
+      provider: 'test',
+      modelId,
+      supportedUrls: {},
+      doGenerate: async () => ({
+        content: [{ type: 'text', text: 'ok' }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: rawUsage,
+        warnings: []
+      }),
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue(finishChunk)
+            controller.close()
+          }
+        })
+      })
+    })
+    const tools = { webSearch: () => ({ id: 'tool' }) }
+    const imageSentinel = { kind: 'image' }
+    const embeddingSentinel = { kind: 'embedding' }
+    const videoSentinel = { kind: 'video' }
+    const baseProvider = Object.assign((modelId: string) => createModel(modelId), {
+      languageModel: createModel,
+      chat: createModel,
+      chatModel: createModel,
+      responses: createModel,
+      completion: createModel,
+      completionModel: createModel,
+      tools,
+      imageModel: () => imageSentinel,
+      embeddingModel: () => embeddingSentinel,
+      videoModel: () => videoSentinel
+    })
+
+    const wrapped = wrapOpenAIUsageProvider(baseProvider)
+    expect(wrapOpenAIUsageProvider(wrapped)).toBe(wrapped)
+    expect(wrapped.tools).toBe(tools)
+    expect(wrapped.imageModel()).toBe(imageSentinel)
+    expect(wrapped.embeddingModel()).toBe(embeddingSentinel)
+    expect(wrapped.videoModel()).toBe(videoSentinel)
+
+    const models = [
+      wrapped('m0'),
+      wrapped.languageModel('m1'),
+      wrapped.chat('m2'),
+      wrapped.chatModel('m3'),
+      wrapped.responses('m4'),
+      wrapped.completion('m5'),
+      wrapped.completionModel('m6')
+    ]
+    for (const model of models) {
+      const gen = await model.doGenerate({ prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] })
+      expect(gen.usage.inputTokens).toEqual({
+        total: 100,
+        noCache: undefined,
+        cacheRead: undefined,
+        cacheWrite: undefined
+      })
+
+      const { stream } = await model.doStream({ prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] })
+      const reader = stream.getReader()
+      const { value } = await reader.read()
+      expect(value).toMatchObject({
+        type: 'finish',
+        usage: {
+          inputTokens: { total: 100, noCache: undefined, cacheRead: undefined, cacheWrite: undefined }
+        }
+      })
+    }
   })
 })

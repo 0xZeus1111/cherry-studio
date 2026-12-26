@@ -39,6 +39,8 @@ export const normalizeOpenAIUsage = (usage: any) => usage
 
 export const wrapOpenAIUsageModel = <T>(model: T): T => model
 
+export const wrapOpenAIUsageProvider = <T>(provider: T): T => provider
+
 // oxlint-disable-next-line no-unused-vars
 export const createCherryIn = (_options?: CherryInProviderSettings) => ({
   // oxlint-disable-next-line no-unused-vars

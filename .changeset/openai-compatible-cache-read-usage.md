@@ -3,4 +3,4 @@
 "@cherrystudio/ai-core": patch
 ---
 
-Drop contradictory `cached_tokens` splits in OpenAI-compatible usage conversion and normalize missing or contradictory cache-read usage on OpenAI and Azure language models.
+Drop all contradictory cache breakdown buckets (`cacheRead`, `cacheWrite`, `noCache`) and normalize missing or contradictory cache usage across OpenAI-dialect providers via `wrapOpenAIUsageProvider`.
