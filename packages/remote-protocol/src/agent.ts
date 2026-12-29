@@ -106,9 +106,30 @@ export type { AgentAvatar, AgentMethod, AgentMutation, AgentParams, AgentResult 
 export { sessionManagementMethods } from './agent/sessionManagement'
 export type { SessionManagementMethod } from './agent/sessionManagement'
 export {
+  followupMethods,
+  followupPersistenceSchema,
+  followupStateSchema,
+  followupSummarySchema,
+  followupAttachmentSchema,
+  followupItemSchema
+} from './agent/followups'
+export type {
+  FollowupMethod,
+  FollowupPersistence,
+  FollowupState,
+  AgentFollowupSummary,
+  AgentFollowupAttachment,
+  AgentFollowupItem
+} from './agent/followups'
+export {
   taskMethods,
   taskStatusSchema,
+  taskNameInputSchema,
+  taskPromptInputSchema,
   taskTriggerSchema,
+  taskTriggerInputSchema,
+  taskTimeoutMinutesInputSchema,
+  taskReuseInputSchema,
   taskSummarySchema,
   taskDetailSchema,
   taskRunSchema,
@@ -118,6 +139,8 @@ export type {
   TaskMethod,
   TaskStatus,
   TaskTrigger,
+  TaskTriggerInput,
+  TaskReuseInput,
   TaskSummary,
   TaskDetail,
   TaskRun,

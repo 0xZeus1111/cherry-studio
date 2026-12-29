@@ -22,6 +22,7 @@ import {
   registryInteractionExecutionId
 } from './agentAttentionQueries'
 import { createControlHandlers, resolveInitialEffortControlId } from './agentControlHandlers'
+import { createFollowupHandlers } from './agentFollowupHandlers'
 import {
   type AgentAccess,
   type AgentHandlerMap,
@@ -48,6 +49,7 @@ import {
 } from './agentQueries'
 import { createSessionManagementHandlers } from './agentSessionManagementHandlers'
 import type { AgentSubscriptions } from './agentSubscriptions'
+import { createTaskMutationHandlers } from './agentTaskMutations'
 import { getTask, getTaskRun, listTasks, listTaskRuns, readTaskContent } from './agentTaskQueries'
 import {
   computeInteractionDigest,
@@ -77,7 +79,8 @@ export function registerAgentMethods(
     'agent.tasks.get': ({ taskId }) => ({ task: getTask(taskId) }),
     'agent.tasks.runs.list': listTaskRuns,
     'agent.tasks.runs.get': ({ taskId, runId }) => ({ run: getTaskRun(taskId, runId) }),
-    'agent.tasks.content.read': readTaskContent
+    'agent.tasks.content.read': readTaskContent,
+    ...createTaskMutationHandlers(ctx)
   }
 
   const allHandlers = {
@@ -85,6 +88,7 @@ export function registerAgentMethods(
     ...createControlHandlers(ctx),
     ...createSessionManagementHandlers(ctx),
     ...attentionHandlers,
+    ...createFollowupHandlers(ctx),
     'agent.agents.list': async ({ cursor, limit }) => {
       const page = await listAgents(cursor, limit)
       access.requireAgent()
@@ -213,7 +217,7 @@ export function registerAgentMethods(
         if (params.attachmentDraft)
           throw new RemoteRpcError('NOT_FOUND', 'Previous attachment draft is no longer available; prepare a new send')
         const scope = hub.uploads.scope(auth)
-        presence.submitting(scope, params.selectionId, params.commandId)
+        const submittedSequence = presence.submitting(scope, params.selectionId, params.commandId)
         try {
           return await hub.uploads.withFiles(auth, params.attachments ?? [], async (attachments) => {
             const started = await hub.journal(params.sessionId).startRun(
@@ -240,7 +244,9 @@ export function registerAgentMethods(
             return { status: 'applied', executionId: started.executionId }
           })
         } finally {
-          presence.submitting(scope, params.selectionId, params.commandId)
+          if (submittedSequence !== undefined) {
+            presence.submitting(scope, params.selectionId, params.commandId, submittedSequence)
+          }
         }
       }),
     'agent.executions.cancel': (params, auth) => {
