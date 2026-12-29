@@ -1923,6 +1923,7 @@ export class AgentSessionMessageService {
     notifyDataApiDataChange([
       { endpoint: '/agent-sessions/:sessionId/messages', kind: 'membership', routeParams: { sessionId } }
     ])
+    agentSessionService.notifySessionUpdated(sessionId)
   }
 
   readEditSnapshotTx(tx: DbOrTx, sessionId: string, messageId: string) {
