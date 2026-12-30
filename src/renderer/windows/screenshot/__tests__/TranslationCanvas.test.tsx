@@ -8,10 +8,18 @@ import type { TranslationBlock } from '../types'
 afterEach(() => vi.restoreAllMocks())
 
 it('paints only completed replacements in a physical-sized canvas and hides the layer', () => {
+  const getComputedStyleSpy = vi.spyOn(window, 'getComputedStyle')
+  const usedFonts: string[] = []
   let raster = createCanvas(1, 1)
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
     raster = createCanvas(this.width, this.height)
-    return raster.getContext('2d') as never
+    const ctx = raster.getContext('2d')
+    const originalFillText = ctx.fillText.bind(ctx)
+    ctx.fillText = (...args: Parameters<typeof ctx.fillText>) => {
+      usedFonts.push(ctx.font)
+      return originalFillText(...args)
+    }
+    return ctx as never
   })
   const box = { x: 2, y: 2, width: 12, height: 12 }
   const blocks: TranslationBlock[] = [
@@ -23,7 +31,13 @@ it('paints only completed replacements in a physical-sized canvas and hides the 
       detectedLanguage: 'en',
       status: 'succeeded',
       translatedText: 'x',
-      drawing: { background: { r: 255, g: 0, b: 0 }, fontSizePx: 6, baselineX: 3, baselineY: 9 }
+      drawing: {
+        background: { r: 255, g: 0, b: 0 },
+        fontFamily: 'TestFont, sans-serif',
+        fontSizePx: 6,
+        baselineX: 3,
+        baselineY: 9
+      }
     },
     {
       id: 1,
@@ -43,6 +57,8 @@ it('paints only completed replacements in a physical-sized canvas and hides the 
     />
   )
   const canvas = container.querySelector('canvas')!
+  expect(getComputedStyleSpy).not.toHaveBeenCalled()
+  expect(usedFonts).toEqual(['6px TestFont, sans-serif'])
   expect([canvas.width, canvas.height]).toEqual([40, 20])
   expect(canvas).toHaveStyle({ visibility: 'hidden', left: '1px', top: '2px' })
   expect(Array.from(raster.getContext('2d').getImageData(2, 2, 1, 1).data)).toEqual([255, 0, 0, 255])

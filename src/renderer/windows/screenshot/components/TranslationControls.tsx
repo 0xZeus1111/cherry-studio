@@ -1,7 +1,7 @@
 import { Languages } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
+import { Button, Popover, PopoverContent, PopoverTrigger, ScrollArea } from '@cherrystudio/ui'
 import LanguageSelect from '@renderer/components/LanguageSelect'
 import { ModelSelector } from '@renderer/components/ModelSelector'
 import { isNonChatModel } from '@shared/utils/model'
@@ -117,26 +117,28 @@ export function TranslationControls({
           </Button>
         </div>
         {counts.failed > 0 && (
-          <ul className="max-h-48 space-y-2 overflow-y-auto">
-            {translation.blocks
-              .filter((block) => block.status === 'failed')
-              .map((block) => {
-                const reasonKey = `screenshot.translate.reason.${block.reason ?? 'failed'}`
-                return (
-                  <li key={block.id} className="flex min-w-0 items-center gap-2 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate" title={block.sourceText}>
-                        {block.sourceText}
-                      </p>
-                      <p className="text-muted-foreground">{t(reasonKey)}</p>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => translation.retry(block.id)}>
-                      {t('screenshot.translate.retry')}
-                    </Button>
-                  </li>
-                )
-              })}
-          </ul>
+          <ScrollArea className="max-h-48">
+            <ul className="space-y-2">
+              {translation.blocks
+                .filter((block) => block.status === 'failed')
+                .map((block) => {
+                  const reasonKey = `screenshot.translate.reason.${block.reason ?? 'failed'}`
+                  return (
+                    <li key={block.id} className="flex min-w-0 items-center gap-2 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate" title={block.sourceText}>
+                          {block.sourceText}
+                        </p>
+                        <p className="text-muted-foreground">{t(reasonKey)}</p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => translation.retry(block.id)}>
+                        {t('screenshot.translate.retry')}
+                      </Button>
+                    </li>
+                  )
+                })}
+            </ul>
+          </ScrollArea>
         )}
       </PopoverContent>
     </Popover>

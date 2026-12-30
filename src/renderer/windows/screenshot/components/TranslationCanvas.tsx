@@ -32,7 +32,6 @@ export function TranslationCanvas({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, sw, sh)
-    const family = getComputedStyle(document.body).fontFamily
     for (const block of blocks) {
       if (block.status !== 'succeeded' || !block.box || !block.drawing || !block.translatedText) continue
       const { box, drawing } = block
@@ -44,7 +43,7 @@ export function TranslationCanvas({
       ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
       ctx.fillRect(box.x, box.y, box.width, box.height)
       ctx.fillStyle = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? '#111' : '#fff'
-      ctx.font = `${drawing.fontSizePx}px ${family}`
+      ctx.font = `${drawing.fontSizePx}px ${drawing.fontFamily}`
       ctx.fillText(block.translatedText.replace(/\s+/g, ' ').trim(), drawing.baselineX, drawing.baselineY)
       ctx.restore()
     }

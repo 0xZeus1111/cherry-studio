@@ -59,6 +59,7 @@ interface Run {
   consumed: boolean
   blocks: TranslationBlock[]
   crop: ImageData | null
+  fontFamily?: string
   measure?: (text: string, size: number) => TranslationTextMetrics
   controllers: Set<AbortController>
 }
@@ -209,7 +210,7 @@ export function useScreenshotTranslation(options: ScreenshotTranslationOptions):
                     ...block,
                     status: 'succeeded',
                     translatedText,
-                    drawing: { background, ...fitted },
+                    drawing: { background, fontFamily: run.fontFamily ?? 'sans-serif', ...fitted },
                     failureStage: undefined,
                     reason: undefined
                   }
@@ -275,7 +276,8 @@ export function useScreenshotTranslation(options: ScreenshotTranslationOptions):
         run.crop = getSelectionImageData(run.image, run.selection, run.scaleFactor)
         const context = document.createElement('canvas').getContext('2d')
         if (!run.crop || !context) return fail('configuration_failed')
-        const fontFamily = getComputedStyle(document.body).fontFamily
+        const fontFamily = getComputedStyle(document.body).fontFamily || 'sans-serif'
+        run.fontFamily = fontFamily
         await document.fonts.ready
         if (generation.current !== run.generation) return
         run.measure = (text, size) => {

@@ -132,6 +132,7 @@ export interface TranslationBlock {
   translatedText?: string
   drawing?: {
     background: { r: number; g: number; b: number }
+    fontFamily: string
     fontSizePx: number
     baselineX: number
     baselineY: number

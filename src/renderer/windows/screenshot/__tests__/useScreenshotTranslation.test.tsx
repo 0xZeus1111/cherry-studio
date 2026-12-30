@@ -254,6 +254,7 @@ describe('useScreenshotTranslation', () => {
     expect(translateText).toHaveBeenCalledTimes(2)
     expect(result.current.blocks[0]).toMatchObject({ status: 'succeeded', translatedText: '译文' })
     expect(result.current.blocks[0].drawing).toBeDefined()
+    expect(result.current.blocks[0].drawing?.fontFamily).toBe('sans-serif')
     expect(result.current.blocks[1].status).toBe('failed')
   })
 
@@ -663,6 +664,7 @@ describe('useScreenshotTranslation', () => {
 
   it('uses the rounded crop once, waits for fonts, and normalizes the fitted text', async () => {
     // Regression: translation begins before font readiness or draws text different from what was measured.
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ fontFamily: 'TestFont, sans-serif' } as CSSStyleDeclaration)
     const ready = deferred<FontFaceSet>()
     Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: ready.promise } })
     vi.mocked(translateText).mockResolvedValue('  译文\n 第二行  ')
@@ -674,7 +676,7 @@ describe('useScreenshotTranslation', () => {
     await act(async () => ready.resolve(document.fonts))
     expect(hook.result.current.blocks[0]).toMatchObject({
       translatedText: '译文 第二行',
-      drawing: { background: { r: 255, g: 255, b: 255 }, baselineX: 11 }
+      drawing: { background: { r: 255, g: 255, b: 255 }, fontFamily: 'TestFont, sans-serif', baselineX: 11 }
     })
     expect(hook.result.current.workState).toBe('done')
   })

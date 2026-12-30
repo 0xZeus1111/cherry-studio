@@ -10,7 +10,7 @@ Screenshot captures cannot translate recognized text in place while preserving t
 
 ## Proposal
 
-Translate individual OCR lines using conservative offline language estimates, a selected configured model, and fixed physical boxes. Keep uncertain, mixed-script, overlapping, or unfittable lines original. Approximate backgrounds with a flat sampled fill and fonts with fitted single-line text. The target preference is shared with Translate. Translation and annotations are mutually exclusive; export waits for active work and follows the selected view. Preserve the existing [capture-session ownership decision](../../implemented/bug-fix/2026-11-08-screenshot-result-session-ownership.md).
+Translate individual OCR lines using conservative offline language estimates, a selected configured model, and fixed physical boxes. Keep uncertain, mixed-script, overlapping, or unfittable lines original. Approximate backgrounds with a flat sampled fill and fonts with fitted single-line text. The target preference is shared with Translate. Translation and annotations are mutually exclusive; export waits for active work and follows the selected view. Preserve the existing [capture-session ownership decision](../../archived/bug-fix/2026-11-08-screenshot-result-session-ownership.md).
 
 AC2 is a narrowed proposal: it does not establish full acceptance of the original issue's arbitrary language protection, faithful typography, paragraph reconstruction, or photographic background restoration.
 
