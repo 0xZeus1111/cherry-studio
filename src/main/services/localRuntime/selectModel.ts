@@ -5,6 +5,7 @@ import { t } from '@main/i18n'
 import { getLocalAgentModelSelection } from '@shared/ai/localAgent'
 import { getLocalAgentLaunchBinding, getLocalAgentModelStorage } from '@shared/ai/localAgentModel'
 import type { UniqueModelId } from '@shared/data/types/model'
+import { CodeCli } from '@shared/types/codeCli'
 
 export async function selectLocalAgentModel(
   agentId: string,
@@ -17,9 +18,12 @@ export async function selectLocalAgentModel(
   if (agent?.type !== 'local' || !runtime || !storage) throw new Error(t('code_cli.model.unsupported'))
 
   if (selection.sourceModelId || selection.sourceModelViaGateway) {
+    const managedDeepSeekHarness = runtime.presetId === CodeCli.DEEPSEEK_HARNESS && !runtime.env.DSH_HOME
     const supportsCherryModel =
       !runtime.executableOverride &&
-      (getLocalAgentLaunchBinding(runtime.presetId) || (storage.type === 'agent' && storage.gatewayModelEndpoint))
+      (managedDeepSeekHarness ||
+        getLocalAgentLaunchBinding(runtime.presetId) ||
+        (storage.type === 'agent' && storage.gatewayModelEndpoint))
     if (
       !supportsCherryModel ||
       !selection.sourceModelId ||

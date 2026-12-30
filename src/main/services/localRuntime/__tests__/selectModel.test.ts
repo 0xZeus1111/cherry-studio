@@ -262,4 +262,33 @@ describe('local Agent model selection', () => {
     expect(JSON.parse(await readFile(path.join(home, '.claude/settings.json'), 'utf8')).effortLevel).toBe('high')
     expect(agentService.getAgent(agent.id)?.localRuntime?.sourceModelId).toBe(sourceModelId)
   })
+
+  it('stores a managed DeepSeek Harness Cherry model on the profile binding alone and rejects DSH_HOME', async () => {
+    const base = createLocalAgent('dsh-base', 'DeepSeek Harness', { presetId: CodeCli.DEEPSEEK_HARNESS })
+    const sibling = createLocalAgent('dsh-sibling', 'DSH Sibling', {
+      presetId: CodeCli.DEEPSEEK_HARNESS,
+      nativeModel: 'sibling-native'
+    })
+    const custom = createLocalAgent('dsh-custom', 'DSH Custom', {
+      presetId: CodeCli.DEEPSEEK_HARNESS
+    })
+    const sourceModelId = createUniqueModelId('openai', 'gpt-4o')
+
+    const selected = await selectLocalAgentModel(custom.id, undefined, {
+      sourceModelId,
+      sourceModelViaGateway: true
+    })
+    expect(selected.localRuntime).toMatchObject({ sourceModelId, sourceModelViaGateway: true })
+    expect(agentService.getAgent(base.id)?.localRuntime?.sourceModelId).toBeUndefined()
+    expect(agentService.getAgent(sibling.id)?.localRuntime?.nativeModel).toBe('sibling-native')
+    expect(agentService.getAgent(sibling.id)?.localRuntime?.sourceModelId).toBeUndefined()
+
+    const customHome = createLocalAgent('dsh-custom-home', 'DSH Custom Home', {
+      presetId: CodeCli.DEEPSEEK_HARNESS,
+      env: { DSH_HOME: '/tmp/custom-dsh-home' }
+    })
+    await expect(
+      selectLocalAgentModel(customHome.id, undefined, { sourceModelId, sourceModelViaGateway: true })
+    ).rejects.toThrow(t('code_cli.model.cherry_model_unsupported'))
+  })
 })

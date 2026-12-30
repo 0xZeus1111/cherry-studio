@@ -234,3 +234,59 @@ it.each(['saved agent', 'active DeepSeek Harness session'] as const)(
     await expect(result.current.select(agent, result.current.value)).rejects.toThrow()
   }
 )
+
+it('uses binding-scoped selection for custom DeepSeek Harness profiles without mutating shared CLI preferences', async () => {
+  const customDshAgent: AgentEntity = {
+    ...agent,
+    id: 'dsh-profile',
+    name: 'DSH Profile',
+    configuration: { local_profile: true },
+    localRuntime: {
+      providerId: 'dsh-provider',
+      presetId: CodeCli.DEEPSEEK_HARNESS,
+      enabled: true,
+      args: [],
+      env: {}
+    }
+  }
+  const baseDshAgent: AgentEntity = {
+    ...customDshAgent,
+    id: 'dsh-base',
+    name: 'DSH Base',
+    configuration: undefined
+  }
+  vi.mocked(ipcApi.request).mockImplementation(async (route, input) => {
+    if (route === 'ai.local_agents.select_model') {
+      const selection = input as { sourceModelId?: string; sourceModelViaGateway?: boolean }
+      return {
+        ...customDshAgent,
+        localRuntime: {
+          ...customDshAgent.localRuntime,
+          sourceModelId: selection.sourceModelId,
+          sourceModelViaGateway: selection.sourceModelViaGateway
+        }
+      }
+    }
+    if (route === 'deepseek_harness.select_gateway_model') return undefined
+    throw new Error(`Unexpected route ${route}`)
+  })
+
+  const { result: customResult } = renderHook(() =>
+    useLocalAgentModelSelection(customDshAgent.localRuntime, [], undefined, { bindingScoped: true })
+  )
+  await customResult.current.select(customDshAgent, `gateway-model:${model.id}`)
+  expect(ipcApi.request).toHaveBeenCalledWith('ai.local_agents.select_model', {
+    agentId: customDshAgent.id,
+    nativeModel: undefined,
+    sourceModelId: model.id,
+    sourceModelViaGateway: true
+  })
+  expect(ipcApi.request).not.toHaveBeenCalledWith('deepseek_harness.select_gateway_model', expect.anything())
+
+  vi.mocked(ipcApi.request).mockClear()
+  const { result: baseResult } = renderHook(() => useLocalAgentModelSelection(baseDshAgent.localRuntime, []))
+  await baseResult.current.select(baseDshAgent, `gateway-model:${model.id}`)
+  expect(ipcApi.request).toHaveBeenCalledWith('deepseek_harness.select_gateway_model', {
+    uniqueModelId: model.id
+  })
+})
