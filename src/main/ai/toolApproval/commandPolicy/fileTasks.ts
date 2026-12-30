@@ -287,13 +287,15 @@ async function describe(command: 'apply' | 'undo', plan: Plan, affected: Plan['f
 /** Line breaks and direction marks in a name must not rearrange the text around it. */
 const visibleName = (name: string) => name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
 
+/** A name for a sentence on the approval card. */
+export function displayFileName(name: string): string {
+  const characters = [...visibleName(name)]
+  return characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : characters.join('')
+}
+
 async function folderLabel(folder: string): Promise<string> {
   const downloads = application.getPath('sys.downloads')
   if (isSamePath(folder, await realpath(downloads).catch(() => downloads)))
     return t('command_approval.file_tasks.downloads')
-  const name = visibleName(path.basename(folder))
-  const characters = [...name]
-  return t('command_approval.file_tasks.folder', {
-    name: characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : name
-  })
+  return t('command_approval.file_tasks.folder', { name: displayFileName(path.basename(folder)) })
 }
