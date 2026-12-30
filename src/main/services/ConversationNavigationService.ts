@@ -119,10 +119,10 @@ export class ConversationNavigationService extends BaseService {
     const target: ConversationNavigationTarget = { conversationType: 'assistant', conversationId: topicId }
     while (!this.isStopping) {
       signal.throwIfAborted()
-      const snapshot = await this.queryOwners(getFullChromeWindowInfos(), target, false, true)
+      const snapshot = await this.queryOwners(getFullChromeWindowInfos(true), target, false, true)
       signal.throwIfAborted()
       if (!snapshot || this.isStopping) return undefined
-      const liveWindows = getFullChromeWindowInfos()
+      const liveWindows = getFullChromeWindowInfos(true)
       if (liveWindows.every((window) => snapshot.respondingWindowIds.includes(window.id))) {
         const owner = liveWindows
           .filter((window) => snapshot.ownerWindowIds.includes(window.id))
