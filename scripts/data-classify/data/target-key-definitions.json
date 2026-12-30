@@ -2016,6 +2016,13 @@
       },
       "status": "classified",
       "description": "Visible metadata fields and plugin badge slots on Agent session sidebar rows"
+    },
+    {
+      "targetKey": "feature.screenshot.translate.model_id",
+      "type": "string",
+      "defaultValue": null,
+      "status": "classified",
+      "description": "Last selected screenshot translation model UniqueModelId"
     }
   ]
 }
