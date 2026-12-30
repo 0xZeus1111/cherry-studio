@@ -39,7 +39,11 @@ export function ComposerDictationButton({
           : 'flex shrink-0 items-center gap-1.5'
       }>
       {snapshot.transcript && (
-        <span role="status" className="max-w-64 truncate text-sm" title={snapshot.transcript.text}>
+        // The composer shows the transcript at the caret; keep this one for assistive technology only.
+        <span
+          role="status"
+          className={snapshot.transcriptInTarget ? 'sr-only' : 'max-w-64 truncate text-sm'}
+          title={snapshot.transcript.text}>
           {snapshot.transcript.text.slice(0, snapshot.transcript.provisionalStart)}
           <span className="text-muted-foreground">
             {snapshot.transcript.text.slice(snapshot.transcript.provisionalStart)}

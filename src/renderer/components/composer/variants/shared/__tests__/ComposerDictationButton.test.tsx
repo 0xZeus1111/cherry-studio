@@ -45,3 +45,21 @@ it('offers to send a draft when dictation is switched off', () => {
 
   expect(screen.getByRole('button', { name: 'Send draft' })).toBeEnabled()
 })
+
+it('leaves the transcript to the composer when it is already shown at the caret', () => {
+  const snapshot = dictationService.getSnapshot()
+  const transcript = { revision: 1, text: '你好世界', provisionalStart: 2, final: false }
+  const getSnapshot = vi
+    .spyOn(dictationService, 'getSnapshot')
+    .mockReturnValue({ ...snapshot, phase: 'recording', transcript })
+  const view = render(renderAction())
+
+  expect(screen.getByTitle('你好世界')).toHaveTextContent('你好世界')
+  expect(screen.getByTitle('你好世界')).not.toHaveClass('sr-only')
+
+  getSnapshot.mockReturnValue({ ...snapshot, phase: 'recording', transcript, transcriptInTarget: true })
+  view.rerender(renderAction())
+
+  expect(screen.getByTitle('你好世界')).toHaveAttribute('role', 'status')
+  expect(screen.getByTitle('你好世界')).toHaveClass('sr-only')
+})
