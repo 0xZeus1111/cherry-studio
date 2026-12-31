@@ -1,0 +1,4 @@
+@layer properties, theme, base, components, utilities, app;
+
+@import '@cherrystudio/ui/styles/typography.css';
+@import '../fonts/country-flag-fonts/flag.css' layer(app);
