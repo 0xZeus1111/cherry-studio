@@ -1,0 +1,4 @@
+mock-llm listening on http://127.0.0.1:55535/v1
+[mock] 2026-12-31T02:32:53.121Z mock-main hasToolResult=false stream=true
+[mock] 2026-12-31T02:32:53.267Z mock-child hasToolResult=false stream=true
+[mock] 2026-12-31T02:32:53.363Z mock-main hasToolResult=true stream=true

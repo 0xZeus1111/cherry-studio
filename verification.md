@@ -37,6 +37,15 @@ Code audit: the behavior package stores `modelKey` as an opaque string (`entryCo
 - `pnpm exec oxfmt --write` on the same files → no changes required after formatting.
 - `pnpm change:scope --base 4c5e349e...` → committed paths are exactly the three files above.
 
-## Known gaps
+## Claim 5 — runtime before/after on a live desktop instance (same scenario, same profile)
 
-- No new runtime screenshot of the "Requested model" subtask row: the baseline display of the duplicated prefix is already captured in issue #30836 (screenshots attached there). The visible-string change is covered by the unit assertions on `current()` and candidate keys.
+**Setup:** development Electron instances (`pnpm debug`) over one isolated `CS_DEV_PROFILE_ROOT`, driven by Playwright over CDP. A loopback OpenAI-compatible mock provider (two models: `mock-main`, `mock-child`, function-call enabled) answers the first request with a `subagent` tool call naming `mock-child`; the agent runs `pi-durable` with `bypassPermissions`. The same scenario ran on base `4c5e349e` (session "Capture Session b5") and on head `1964d57c` (session "Capture Session c3").
+
+**Observed — spawn works on both revisions:** the mock request timeline shows `mock-main -> mock-child -> mock-main (tool result)` on each revision, and the subtask row renders identically ("greeting task / Requested model: mock-child / Completed"). Screenshot: `subagent-row-before.png` (byte-identical captures on both revisions; the row echoes the argument the model passed, so it is a regression check, not the differentiator).
+
+**Observed — persisted canonical key differs, which is the point of the fix.** Reading the Pi Durable ledger SQLite (`entries` table, record kind `cherry.subagent-origin`):
+
+- base `4c5e349e` (before): `modelKey = "mock31307b567698/mock31307b567698:mock-child"` — provider id repeated, the exact string class reported in #30836 and #26050.
+- head `1964d57c` (after): `modelKey = "mock31307c369220:mock-child"` — the gateway id, no repetition.
+
+The duplicated-prefix UI symptom originally reported (a model passing the key it learned from error echoes) is captured in issue #30836's own screenshots; with this change the echoed canonical key is the clean gateway id.
